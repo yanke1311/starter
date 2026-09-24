@@ -192,8 +192,11 @@ function M.opts()
       codebuddy = {
         command = acp.command,
         args = acp.args,
+        -- Avante uv.spawn 传入 env 会整表替换进程环境，必须带上 HOME，否则 WSL 读不到 ~/.codebuddy 登录态
         env = cli.child_env {
+          HOME = vim.env.HOME or vim.fn.expand "~",
           CODEBUDDY_INTERNET_ENVIRONMENT = "internal",
+          NO_COLOR = "1",
         },
       },
     },
@@ -232,6 +235,22 @@ local function focus_input()
   end, 80)
 end
 
+local function visual_mode()
+  local mode = vim.fn.mode()
+  return mode == "v" or mode == "V" or mode == "\22"
+end
+
+local function current_file()
+  if vim.bo.buftype ~= "" then
+    return nil
+  end
+  local name = vim.api.nvim_buf_get_name(0)
+  if name == "" or vim.fn.filereadable(name) ~= 1 then
+    return nil
+  end
+  return vim.fn.fnamemodify(name, ":p")
+end
+
 function M.toggle()
   local avante = require "avante"
   local sidebar = avante.get()
@@ -239,7 +258,7 @@ function M.toggle()
     if sidebar_has_win(sidebar, vim.api.nvim_get_current_win()) then
       -- 输入栏里是插入模式；关掉后焦点回到代码窗，不能把 insert 带回去。
       vim.cmd "stopinsert"
-      avante.toggle()
+      avante.close_sidebar()
       vim.schedule(function()
         vim.cmd "stopinsert"
       end)
@@ -248,7 +267,16 @@ function M.toggle()
     focus_input()
     return
   end
+  local file = visual_mode() and nil or current_file()
   avante.open_sidebar {}
+  if file then
+    vim.schedule(function()
+      local opened = avante.get()
+      if opened and opened.file_selector then
+        opened.file_selector:add_selected_file(file)
+      end
+    end)
+  end
   focus_input()
 end
 
