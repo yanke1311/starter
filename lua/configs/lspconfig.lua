@@ -45,6 +45,48 @@ end
 vim.lsp.config("rust_analyzer", { cmd = rust_analyzer_cmd() })
 vim.lsp.enable(servers)
 
+-- LSP 异步返回后再居中。多目标沿用默认 quickfix，单目标由 show_document 维护跳转栈并展开折叠。
+local function centered_jump(request)
+  return function()
+    local win = vim.api.nvim_get_current_win()
+    request {
+      on_list = function(list)
+        if not vim.api.nvim_win_is_valid(win) or vim.api.nvim_win_get_buf(win) ~= list.context.bufnr then
+          return
+        end
+        if #list.items > 1 then
+          vim.fn.setqflist({}, " ", { title = list.title, items = list.items })
+          vim.cmd "botright copen"
+          return
+        end
+        local item = list.items[1]
+        -- quickfix 的列已转换成从 1 开始的字节位置，不能再按服务端的 UTF-16 编码换算。
+        local pos = { line = item.lnum - 1, character = item.col - 1 }
+        local location = {
+          uri = item.user_data.uri or item.user_data.targetUri,
+          range = { start = pos, ["end"] = pos },
+        }
+        vim.api.nvim_win_call(win, function()
+          if vim.lsp.util.show_document(location, "utf-8", { focus = true }) then
+            vim.cmd "normal! zz"
+          end
+        end)
+      end,
+    }
+  end
+end
+
+vim.api.nvim_create_autocmd("LspAttach", {
+  callback = function(args)
+    local function map(key, request, desc)
+      vim.keymap.set("n", key, centered_jump(request), { buffer = args.buf, desc = desc })
+    end
+    map("gd", vim.lsp.buf.definition, "LSP Go to definition")
+    map("gD", vim.lsp.buf.declaration, "LSP Go to declaration")
+    map("<leader>D", vim.lsp.buf.type_definition, "LSP Go to type definition")
+  end,
+})
+
 -- 行首 Run | Debug 是 rust-analyzer 的 CodeLens，光标放在那一行后按 ,cl。
 -- 官方配置把 Run 做成阻塞的 vim.system，这里改成底部终端；Debug 走 F5 同一条路径。
 vim.api.nvim_create_autocmd("LspAttach", {

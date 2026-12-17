@@ -92,6 +92,56 @@ return {
     end
   },
   {
+    dir = vim.fn.stdpath "config" .. "/vendor/tracegraph.nvim",
+    keys = {
+      {
+        "gro",
+        function()
+          require("tracegraph").open "outgoing"
+        end,
+        desc = "调用树：当前函数调用谁",
+      },
+      {
+        "grc",
+        function()
+          require("tracegraph").open "incoming"
+        end,
+        desc = "调用树：谁调用当前函数",
+      },
+      {
+        "grf",
+        function()
+          require("tracegraph").focus()
+        end,
+        desc = "回到当前调用树或类型树",
+      },
+      {
+        "gru",
+        function()
+          require("tracegraph").open "supertypes"
+        end,
+        desc = "类型树：上层接口或基类",
+      },
+      {
+        "grd",
+        function()
+          require("tracegraph").open "subtypes"
+        end,
+        desc = "类型树：下层实现或子类",
+      },
+    },
+    config = function()
+      local hints = require "configs.tree_hints"
+      require("tracegraph").setup { keys = hints.keys, hint = hints.hint }
+      vim.api.nvim_create_autocmd("FileType", {
+        pattern = "tracegraph",
+        callback = function()
+          hints.attach(vim.api.nvim_get_current_win())
+        end,
+      })
+    end,
+  },
+  {
     "nvim-tree/nvim-tree.lua",
     opts = {
       sync_root_with_cwd = true,
@@ -115,7 +165,10 @@ return {
       local api = require "nvim-tree.api"
       api.events.subscribe(api.events.Event.TreeOpen, function()
         local win = api.tree.winid()
-        if win then vim.wo[win].scrolloff = 999 end
+        if win then
+          vim.wo[win].scrolloff = 999
+          require("configs.tree_hints").attach(win)
+        end
       end)
     end,
   },
@@ -339,16 +392,6 @@ return {
           "fallback",
         },
       })
-      opts.sources = opts.sources or {}
-      opts.sources.providers = vim.tbl_deep_extend("force", opts.sources.providers or {}, {
-        avante_commands = {
-          name = "Avante",
-          module = "configs.blink_avante_commands",
-        },
-      })
-      opts.sources.per_filetype = vim.tbl_deep_extend("force", opts.sources.per_filetype or {}, {
-        AvanteInput = { "avante_commands" },
-      })
       return opts
     end,
   },
@@ -387,63 +430,17 @@ return {
   },
 
   {
-    "yetone/avante.nvim",
-    version = false,
-    build = "make",
-    cmd = {
-      "AvanteAsk",
-      "AvanteToggle",
-      "AvanteEdit",
-      "AvanteChat",
-      "AvanteChatNew",
-      "AvanteStop",
-      "AvanteACPModels",
-      "AvanteACPModes",
-    },
-    opts = function()
-      return require("configs.codebuddy").opts()
-    end,
-    config = function(_, opts)
-      require("avante").setup(opts)
-      require("configs.codebuddy").after_setup()
-    end,
+    "carlos-algms/agentic.nvim",
     keys = function()
-      local cb = require "configs.codebuddy"
-      local nvi = { "n", "v", "i" }
-      local nv = { "n", "v" }
-      local keys = {
-        { "<M-S-x>", cb.explain, mode = nv, desc = "CodeBuddy 解释代码" },
-        { "<M-S-y>", cb.fix, mode = nv, desc = "CodeBuddy 修复代码" },
-        { "<M-S-m>", cb.comment, mode = nv, desc = "CodeBuddy 添加注释" },
-        { "<M-S-t>", cb.tests, mode = nv, desc = "CodeBuddy 生成测试" },
-        { "<leader>cc", cb.toggle, desc = "CodeBuddy 侧边栏对话" },
-        { "<leader>cM", cb.select_model, mode = { "n", "v" }, desc = "CodeBuddy 切换模型" },
-        { "<leader>cP", cb.select_mode, mode = { "n", "v" }, desc = "CodeBuddy 切换模式" },
-      }
-      if vim.fn.has "mac" == 1 then
-        vim.list_extend(keys, {
-          { "<D-C-i>", cb.toggle, mode = nvi, desc = "CodeBuddy 侧边栏对话" },
-          { "<D-i>", cb.inline, mode = nvi, desc = "CodeBuddy 内联对话" },
-          { "<D-C-n>", cb.new_chat, mode = nvi, desc = "CodeBuddy 新对话" },
-        })
-      else
-        -- VS Code CodeBuddy：Ctrl+Alt+I；Alt 与 Meta 为同一键码。
-        vim.list_extend(keys, {
-          { "<C-A-i>", cb.toggle, mode = nvi, desc = "CodeBuddy 侧边栏对话" },
-          { "<C-A-n>", cb.new_chat, mode = nvi, desc = "CodeBuddy 新对话" },
-        })
-      end
-      return keys
+      return require("configs.agentic").keys()
+    end,
+    config = function()
+      require("configs.agentic").setup()
     end,
     dependencies = {
-      "nvim-lua/plenary.nvim",
-      "MunifTanjim/nui.nvim",
-      { "ColinKennedy/mega.cmdparse", dependencies = { "ColinKennedy/mega.logging" } },
-      "nvim-telescope/telescope.nvim",
-      "nvim-tree/nvim-web-devicons",
       {
         "MeanderingProgrammer/render-markdown.nvim",
-        ft = { "markdown", "Avante" },
+        ft = { "markdown", "AgenticChat" },
         opts = function()
           return require("configs.render_markdown").opts
         end,

@@ -2,7 +2,7 @@
 
 local M = {}
 
-local avante_code = {
+local agentic_code = {
   -- 侧栏里 block 会贴左边、看起来更窄；full 拉满对话区
   width = "full",
   sign = false,
@@ -16,7 +16,7 @@ local avante_code = {
   conceal_delimiters = true,
 }
 
-local avante_heading = {
+local agentic_heading = {
   backgrounds = {},
   position = "inline",
   sign = false,
@@ -26,7 +26,7 @@ local avante_heading = {
 }
 
 M.opts = {
-  file_types = { "markdown", "Avante" },
+  file_types = { "markdown", "AgenticChat" },
   heading = {
     backgrounds = {},
     position = "inline",
@@ -69,7 +69,7 @@ M.opts = {
     concealcursor = { default = vim.o.concealcursor, rendered = "" },
     breakindent = { default = vim.o.breakindent, rendered = false },
   },
-  -- 残缺表格会让官方 table renderer 抛错；包一层避免 Avante 刷屏报错。
+  -- 残缺表格会让官方 table renderer 抛错；包一层避免 AgenticChat 刷屏报错。
   custom_handlers = {
     markdown = {
       extends = false,
@@ -86,9 +86,9 @@ M.opts = {
   },
   overrides = {
     filetype = {
-      Avante = {
-        heading = avante_heading,
-        code = avante_code,
+      AgenticChat = {
+        heading = agentic_heading,
+        code = agentic_code,
         pipe_table = {
           preset = "round",
           cell = "trimmed",
